@@ -26,7 +26,7 @@ namespace gyx
     public:
         using node_type = RBTnode<T>;
 
-    private:
+    public:
         node_type *nil;  // 哨兵叶子空节点，所有叶子共用，只有is_red字段有用，规定为黑色
         node_type *root; // 根节点，规定为黑色
         size_t size_;
@@ -275,7 +275,7 @@ namespace gyx
             {
                 root = new node_type(v, false, nil, nil, nil);
                 size_ = 1;
-                return pair<node_type *, true>(root, true);
+                return pair<node_type *, bool>(root, true);
             }
             pair<node_type *, node_type *> p = find(v);
             if (p.first != nil) // 找到了，直接返回
@@ -297,9 +297,9 @@ namespace gyx
                     pos = pos->right;
                     insert_fix(pos);
                 }
+                size_++;
+                return pair<node_type *, bool>(pos, true);
             }
-            size_++;
-            return pair<node_type *, node_type *>(pos, true);
         }
 
         void erase_ptr(node_type *pos) // 删除一个节点，接收指针
@@ -406,6 +406,20 @@ namespace gyx
 
                 // 下面要删除的是左子树最大节点
                 erase_ptr(p_lft_max);
+            }
+        }
+
+        bool erase_val(const T &v) // 删除值，返回是否成功删除(即是否找到)
+        {
+            auto [cur, prev] = find(v);
+            if (cur == nil) // 没找到
+            {
+                return false;
+            }
+            else
+            {
+                erase_ptr(cur);
+                return true;
             }
         }
     };
