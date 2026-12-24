@@ -8,6 +8,6 @@ int main()
     rbt.insert(7);
     rbt.insert(3);
     std::cout << "size:" << rbt.size() << "\n";
-    std::cout << (rbt.find(3).first != rbt.nil) << '\n';
-    std::cout << (rbt.find(9).first != rbt.nil) << '\n';
+    std::cout << (rbt.find_val(3).first != rbt.nil) << '\n';
+    std::cout << (rbt.find_val(9).first != rbt.nil) << '\n';
 }
