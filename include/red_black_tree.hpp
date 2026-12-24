@@ -248,7 +248,15 @@ namespace gyx
         }
 
     public:
-        red_black_tree(Cmp &&c = Cmp{}) : cmp(move(c)) // 空树
+        red_black_tree(Cmp &&c) : cmp(move(c)) // 空树
+        {
+            nil = new rbt_base_node(false);
+            nil->left_ = nil->right_ = nil->father_ = nil;
+            root = nil;
+            size_ = 0;
+        }
+
+        red_black_tree(const Cmp &c = Cmp{}) : cmp(c) // 空树
         {
             nil = new rbt_base_node(false);
             nil->left_ = nil->right_ = nil->father_ = nil;
@@ -432,7 +440,7 @@ namespace gyx
                 {
                     p_lft_max = p_lft_max->right_;
                 }
-                node_type *node_to_replace = new node_type(static_cast<node_type *>(pos)->val, pos->is_red, pos->left_, pos->right_, pos->father_);
+                node_type *node_to_replace = new node_type(static_cast<node_type *>(p_lft_max)->val, pos->is_red, pos->left_, pos->right_, pos->father_);
                 pos->left_->father_ = pos->right_->father_ = node_to_replace;
                 if (pos->father_ == nil)
                 {
