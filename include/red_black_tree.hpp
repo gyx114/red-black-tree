@@ -29,7 +29,7 @@ namespace gyx
         T val; // 值
 
         RBTnode(const T &v, bool is_r = true, rbt_base_node *l = nullptr, rbt_base_node *r = nullptr, rbt_base_node *f = nullptr)
-            : val(v), rbt_base_node(is_r, l, r, f) {}
+            : rbt_base_node(is_r, l, r, f), val(v) {}
     };
 
     template <typename T, typename Cmp = less<>>
@@ -259,7 +259,7 @@ namespace gyx
         red_black_tree(const red_black_tree &other) = delete;
         red_black_tree &operator=(const red_black_tree &other) = delete;
 
-        red_black_tree(red_black_tree &&other) noexcept : nil(other.nil), root(other.root), size_(other.size_), cmp(move(other.cmp))
+        red_black_tree(red_black_tree &&other) : nil(other.nil), root(other.root), size_(other.size_), cmp(move(other.cmp))
         {
             other.nil = new rbt_base_node(false);
             other.nil->left_ = other.nil->right_ = other.nil->father_ = other.nil;
@@ -272,16 +272,12 @@ namespace gyx
         {
             if (this != &other)
             {
-                nil = other.nil;
-                root = other.root;
-                size_ = other.size_;
-                cmp = move(other.cmp);
-                other.nil = new rbt_base_node(false);
-                other.nil->left_ = other.nil->right_ = other.nil->father_ = other.nil;
-                other.root = other.nil;
-                other.size_ = 0;
-                other.cmp = Cmp{};
+                swap(nil, other.nil);
+                swap(root, other.root);
+                swap(size_, other.size_);
+                swap(cmp, other.cmp);
             }
+            return *this;
         }
 
         ~red_black_tree()
@@ -436,7 +432,7 @@ namespace gyx
                 {
                     p_lft_max = p_lft_max->right_;
                 }
-                node_type *node_to_replace = new node_type(static_cast<node_type>(pos)->val, pos->is_red, pos->left_, pos->right_, pos->father_);
+                node_type *node_to_replace = new node_type(static_cast<node_type *>(pos)->val, pos->is_red, pos->left_, pos->right_, pos->father_);
                 pos->left_->father_ = pos->right_->father_ = node_to_replace;
                 if (pos->father_ == nil)
                 {

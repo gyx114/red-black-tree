@@ -46,12 +46,13 @@ namespace gyx
         map &operator=(const map &other) = delete;
 
         map(map &&other) noexcept : rbt(move(other.rbt)) {}
-        operator=(map && other) noexcept
+        map &operator=(map &&other) noexcept
         {
             if (this != &other)
             {
                 rbt = move(other.rbt);
             }
+            return *this;
         }
     };
 
