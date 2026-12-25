@@ -249,7 +249,7 @@ namespace gyx
             }
         }
 
-        pair<rbt_base_node *, rbt_base_node *> find_val_impl(const T &v) // 查找值，返回pair<cur,prev>，如果没找到，cur指针应为nil
+        pair<rbt_base_node *, rbt_base_node *> find_val_impl(const T &v) const // 查找值，返回pair<cur,prev>，如果没找到，cur指针应为nil
         {
             rbt_base_node *prev = nil;
             rbt_base_node *cur = root;
@@ -457,6 +457,55 @@ namespace gyx
                 erase_ptr(cur);
                 return true;
             }
+        }
+
+        rbt_base_node *lower_bound_impl(const T &v) const
+        {
+            rbt_base_node *cur = root;
+            while (cur != nil)
+            {
+                if (cmp(v, static_cast<node_type *>(cur)->val)) // 要找的值小于当前，往左
+                {
+                    if (cur->left_ == nil) // 左边没了，说明没有更小的了，则当前节点就是lowerbound
+                    {
+                        break;
+                    }
+                    cur = cur->left_;
+                }
+                else if (cmp(static_cast<node_type *>(cur)->val, v)) // 要找的值大于当前，看右边
+                {
+                    cur = cur->right_; // 右边如果有，就继续；右边如果是nil，说明没有比v大的，正好也返回nil
+                }
+                else // 相等，天然的lowerbound
+                {
+                    break;
+                }
+            }
+            return cur;
+        }
+
+        rbt_base_node *upper_bound_impl(const T &v) const
+        {
+            rbt_base_node *cur = root;
+            while (cur != nil)
+            {
+                if (!cmp(v, static_cast<node_type *>(cur)->val)) // 要找的值大于等于当前，向右
+                {
+                    cur = cur->right_; // 包含右边是nil的情况，说明没有更大的
+                }
+                else // 要找的值小于当前
+                {
+                    if (cur->left_ == nil) // 左边没有，那么当前就是要选的
+                    {
+                        break;
+                    }
+                    else // 去左边看看
+                    {
+                        cur = cur->left_;
+                    }
+                }
+            }
+            return cur;
         }
 
     public:
@@ -719,8 +768,15 @@ namespace gyx
 
         Cmp comp() const { return cmp; }
 
-        iterator find(const T &v) { return iterator(find_val_impl(v).first, this); } // 查找，返回对应迭代器，找不到返回end()
-        const_iterator find(const T &v) const { return const_iterator(find_val_impl(v).first, this); }
+        iterator find(const T &v) { return iterator(find_val_impl(v).first, this); }                   // 查找，返回对应迭代器，找不到返回end()
+        const_iterator find(const T &v) const { return const_iterator(find_val_impl(v).first, this); } // 查找，返回对应迭代器，找不到返回end()
+        bool contains(const T &v) const { return find(v) != end(); }                                   // 是否找到
+
+        iterator lower_bound(const T &v) { return iterator(lower_bound_impl(v), this); }                   // 第一个大于等于v的元素对应的迭代器
+        const_iterator lower_bound(const T &v) const { return const_iterator(lower_bound_impl(v), this); } // 第一个大于等于v的元素对应的迭代器
+
+        iterator upper_bound(const T &v) { return iterator(upper_bound_impl(v), this); }                   // 第一个大于v的元素对应的迭代器
+        const_iterator upper_bound(const T &v) const { return const_iterator(upper_bound_impl(v), this); } // 第一个大于v的元素对应的迭代器
 
         pair<iterator, bool> insert(const T &v)
         {
@@ -738,6 +794,15 @@ namespace gyx
             // 只有用右子树最小节点(后继)替换时，后继地址才会变
             erase_ptr(pos.ptr);
             return ret;
+        }
+
+        iterator erase(iterator first, iterator last) // 删除区间，返回last
+        {
+            while (first != last)
+            {
+                first = erase(first);
+            }
+            return last;
         }
 
         size_t erase(const T &v) // 按值删除，返回删掉的个数(0/1)
