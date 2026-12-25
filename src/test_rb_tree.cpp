@@ -75,6 +75,10 @@ bool verify_tree(red_black_tree<int> &tree, const std::set<int> &expected)
 
     assert(!tree.root->is_red);
     assert(tree.root->father_ == tree.nil);
+    assert(*tree.begin() == *expected.begin());
+    auto last = tree.end();
+    --last;
+    assert(*last == *expected.rbegin());
     const auto result = audit_subtree(tree.root, tree.nil, tree.nil, std::nullopt, std::nullopt);
     assert(result.node_count == tree.size());
 
@@ -253,7 +257,9 @@ void test_iterator_and_lookup_interfaces()
         assert(*reverse == *value);
     }
     assert(reverse == tree.begin());
-    assert(*tree.end()-- == 9);
+    auto last = tree.end();
+    --last;
+    assert(*last == 9);
 
     const auto &const_tree = tree;
     auto const_it = const_tree.cbegin();

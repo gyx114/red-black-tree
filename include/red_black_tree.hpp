@@ -466,50 +466,44 @@ namespace gyx
         rbt_base_node *lower_bound_impl(const T &v) const
         {
             rbt_base_node *cur = root;
+            rbt_base_node *ret = nil; // 最近的大于等于v的节点
+            // 执行一次二叉搜索，维护ret，记录最近一次符合要求的节点，最终ret中就存着lower_bound
             while (cur != nil)
             {
-                if (cmp(v, static_cast<node_type *>(cur)->val)) // 要找的值小于当前，往左
+                if (cmp(static_cast<node_type *>(cur)->val, v)) // 当前节点值小于v，向右
                 {
-                    if (cur->left_ == nil) // 左边没了，说明没有更小的了，则当前节点就是lowerbound
+                    cur = cur->right_;
+                }
+                else // 当前节点符合要求，记录
+                {
+                    ret = cur;
+                    if (!cmp(v, static_cast<node_type *>(cur)->val)) // 相等
                     {
                         break;
                     }
-                    cur = cur->left_;
-                }
-                else if (cmp(static_cast<node_type *>(cur)->val, v)) // 要找的值大于当前，看右边
-                {
-                    cur = cur->right_; // 右边如果有，就继续；右边如果是nil，说明没有比v大的，正好也返回nil
-                }
-                else // 相等，天然的lowerbound
-                {
-                    break;
                 }
             }
-            return cur;
+            return ret;
         }
 
         rbt_base_node *upper_bound_impl(const T &v) const
         {
             rbt_base_node *cur = root;
+            rbt_base_node *ret = nil; // 最近的大于v的节点
+            // 执行一次二叉搜索，维护ret，记录最近一次符合要求的节点，最终ret中就存着lower_bound
             while (cur != nil)
             {
-                if (!cmp(v, static_cast<node_type *>(cur)->val)) // 要找的值大于等于当前，向右
+                if (cmp(v, static_cast<node_type *>(cur)->val)) // 当前节点值大于v，符合要求，记录,向左
                 {
-                    cur = cur->right_; // 包含右边是nil的情况，说明没有更大的
+                    ret = cur;
+                    cur = cur->left_;
                 }
-                else // 要找的值小于当前
+                else // v大于等于当前节点值，向右
                 {
-                    if (cur->left_ == nil) // 左边没有，那么当前就是要选的
-                    {
-                        break;
-                    }
-                    else // 去左边看看
-                    {
-                        cur = cur->left_;
-                    }
+                    cur = cur->right_;
                 }
             }
-            return cur;
+            return ret;
         }
 
     public:
@@ -517,8 +511,8 @@ namespace gyx
         {
         private:
             friend class red_black_tree;
-            rbt_base_node *ptr;
-            red_black_tree *outer; // 持有外部指针，便于访问min_,max_,nil_等
+            const rbt_base_node *ptr;
+            const red_black_tree *outer; // 持有外部指针，便于访问min_,max_,nil_等
 
         public:
             const_iterator(const rbt_base_node *ptr_, const red_black_tree *outer_) : ptr(ptr_), outer(outer_) {}
@@ -574,7 +568,7 @@ namespace gyx
                     ptr = outer->max_;
                 }
                 // 先看左子树
-                if (ptr->left_ != outer->nil)
+                else if (ptr->left_ != outer->nil)
                 {
                     ptr = ptr->left_;
                     while (ptr->right_ != outer->nil)
