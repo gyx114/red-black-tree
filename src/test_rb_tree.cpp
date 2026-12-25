@@ -80,7 +80,7 @@ bool verify_tree(red_black_tree<int> &tree, const std::set<int> &expected)
 
     for (int value : expected)
     {
-        if (tree.find_val_impl(value).first == tree.nil)
+        if (tree.find(value) == tree.end())
         {
             std::cerr << "missing value " << value << " after " << audit_context << '\n';
             if (detailed_diagnostics)
@@ -120,7 +120,7 @@ void test_insert_and_delete_sequences()
         {
             audit_context = "sequence " + std::to_string(sequence) + " inserting " + std::to_string(value);
             const bool did_insert = expected.insert(value).second;
-            const auto result = tree.insert_impl(value);
+            const auto result = tree.insert(value);
             assert(result.second == did_insert);
             assert(verify_tree(tree, expected));
         }
@@ -130,11 +130,11 @@ void test_insert_and_delete_sequences()
         for (int value : deletions)
         {
             audit_context = "sequence " + std::to_string(sequence) + " erasing " + std::to_string(value);
-            assert(tree.erase_val(value));
+            assert(tree.erase(value) == 1);
             expected.erase(value);
             assert(verify_tree(tree, expected));
         }
-        assert(!tree.erase_val(12345));
+        assert(tree.erase(12345) == 0);
     }
 }
 
@@ -157,14 +157,14 @@ unsigned test_randomized_operations()
             {
                 audit_context = "random seed " + std::to_string(seed) + " step " + std::to_string(step) + " inserting " + std::to_string(value);
                 const bool did_insert = expected.insert(value).second;
-                const auto result = tree.insert_impl(value);
+                const auto result = tree.insert(value);
                 assert(result.second == did_insert);
             }
             else
             {
                 audit_context = "random seed " + std::to_string(seed) + " step " + std::to_string(step) + " erasing " + std::to_string(value);
                 const bool did_erase = expected.erase(value) != 0;
-                assert(tree.erase_val(value) == did_erase);
+                assert(tree.erase(value) == (did_erase ? 1 : 0));
             }
             if (!verify_tree(tree, expected))
             {
@@ -186,11 +186,11 @@ bool test_two_child_erase()
     std::set<int> expected{5, 10, 15};
     for (int value : expected)
     {
-        tree.insert_impl(value);
+        tree.insert(value);
     }
 
     audit_context = "erasing a node with two children";
-    assert(tree.erase_val(10));
+    assert(tree.erase(10) == 1);
     expected.erase(10);
     return verify_tree(tree, expected);
 }
@@ -201,7 +201,7 @@ void test_move_operations()
     std::set<int> source_values{1, 3, 5, 7, 9};
     for (int value : source_values)
     {
-        source.insert_impl(value);
+        source.insert(value);
     }
 
     red_black_tree<int> moved(std::move(source));
@@ -212,7 +212,7 @@ void test_move_operations()
     std::set<int> old_destination_values{-4, -2};
     for (int value : old_destination_values)
     {
-        destination.insert_impl(value);
+        destination.insert(value);
     }
 
     destination = std::move(moved);
@@ -220,21 +220,92 @@ void test_move_operations()
     assert(verify_tree(moved, old_destination_values));
 }
 
+void test_iterator_and_lookup_interfaces()
+{
+    red_black_tree<int> tree;
+    for (int value : {5, 2, 8, 1, 3, 7, 9})
+    {
+        const auto inserted = tree.insert(value);
+        assert(inserted.second);
+        assert(*inserted.first == value);
+    }
+
+    assert(!tree.insert(5).second);
+    assert(tree.contains(3));
+    assert(!tree.contains(4));
+    assert(*tree.find(7) == 7);
+    assert(tree.find(4) == tree.end());
+
+    const std::vector<int> ascending{1, 2, 3, 5, 7, 8, 9};
+    auto it = tree.begin();
+    for (int value : ascending)
+    {
+        assert(it != tree.end());
+        assert(*it == value);
+        ++it;
+    }
+    assert(it == tree.end());
+
+    auto reverse = tree.end();
+    for (auto value = ascending.rbegin(); value != ascending.rend(); ++value)
+    {
+        --reverse;
+        assert(*reverse == *value);
+    }
+    assert(reverse == tree.begin());
+    assert(*tree.end()-- == 9);
+
+    const auto &const_tree = tree;
+    auto const_it = const_tree.cbegin();
+    assert(*const_it == 1);
+    ++const_it;
+    assert(*const_it == 2);
+    assert(const_tree.cend() == const_tree.end());
+
+    const std::vector<std::pair<int, int>> bounds{
+        {0, 1}, {1, 1}, {4, 5}, {5, 5}, {6, 7}, {9, 9}, {10, 0}};
+    for (const auto &bound : bounds)
+    {
+        const auto lower = tree.lower_bound(bound.first);
+        if (bound.second == 0)
+        {
+            assert(lower == tree.end());
+        }
+        else
+        {
+            assert(lower != tree.end());
+            assert(*lower == bound.second);
+        }
+    }
+    assert(*tree.upper_bound(5) == 7);
+    assert(tree.upper_bound(9) == tree.end());
+
+    auto next = tree.erase(tree.find(5));
+    assert(*next == 7);
+    auto after_range = tree.erase(tree.lower_bound(2), tree.lower_bound(8));
+    assert(*after_range == 8);
+    assert(verify_tree(tree, {1, 8, 9}));
+    assert(tree.clear() == 3);
+    assert(tree.empty());
+    assert(tree.begin() == tree.end());
+}
+
 int main()
 {
     red_black_tree<int> rbt;
-    rbt.insert_impl(1);
-    rbt.insert_impl(7);
-    rbt.insert_impl(3);
+    rbt.insert(1);
+    rbt.insert(7);
+    rbt.insert(3);
     std::cout << "size:" << rbt.size() << "\n";
-    std::cout << (rbt.find_val_impl(3).first != rbt.nil) << '\n';
-    std::cout << (rbt.find_val_impl(9).first != rbt.nil) << '\n';
+    std::cout << (rbt.find(3) != rbt.end()) << '\n';
+    std::cout << (rbt.find(9) != rbt.end()) << '\n';
 
     assert(verify_tree(rbt, {1, 3, 7}));
     test_move_operations();
     test_insert_and_delete_sequences();
     const unsigned failed_seeds = test_randomized_operations();
     const bool two_child_erase_passed = test_two_child_erase();
+    test_iterator_and_lookup_interfaces();
     std::cout << "randomized seeds failing: " << failed_seeds << "/32\n";
     std::cout << "two-child erase: " << (two_child_erase_passed ? "passed" : "failed") << '\n';
     return failed_seeds == 0 && two_child_erase_passed ? 0 : 1;
