@@ -80,7 +80,7 @@ bool verify_tree(red_black_tree<int> &tree, const std::set<int> &expected)
 
     for (int value : expected)
     {
-        if (tree.find_val(value).first == tree.nil)
+        if (tree.find_val_impl(value).first == tree.nil)
         {
             std::cerr << "missing value " << value << " after " << audit_context << '\n';
             if (detailed_diagnostics)
@@ -109,8 +109,7 @@ bool verify_tree(red_black_tree<int> &tree, const std::set<int> &expected)
 void test_insert_and_delete_sequences()
 {
     const std::vector<std::vector<int>> insertions = {
-        {10, 5, 1}, {10, 15, 20}, {10, 5, 7}, {10, 15, 13},
-        {8, 4, 12, 2, 6, 10, 14, 1, 3, 5, 7, 9, 11, 13, 15}};
+        {10, 5, 1}, {10, 15, 20}, {10, 5, 7}, {10, 15, 13}, {8, 4, 12, 2, 6, 10, 14, 1, 3, 5, 7, 9, 11, 13, 15}};
 
     for (std::size_t sequence = 0; sequence < insertions.size(); ++sequence)
     {
@@ -121,7 +120,7 @@ void test_insert_and_delete_sequences()
         {
             audit_context = "sequence " + std::to_string(sequence) + " inserting " + std::to_string(value);
             const bool did_insert = expected.insert(value).second;
-            const auto result = tree.insert(value);
+            const auto result = tree.insert_impl(value);
             assert(result.second == did_insert);
             assert(verify_tree(tree, expected));
         }
@@ -158,7 +157,7 @@ unsigned test_randomized_operations()
             {
                 audit_context = "random seed " + std::to_string(seed) + " step " + std::to_string(step) + " inserting " + std::to_string(value);
                 const bool did_insert = expected.insert(value).second;
-                const auto result = tree.insert(value);
+                const auto result = tree.insert_impl(value);
                 assert(result.second == did_insert);
             }
             else
@@ -187,7 +186,7 @@ bool test_two_child_erase()
     std::set<int> expected{5, 10, 15};
     for (int value : expected)
     {
-        tree.insert(value);
+        tree.insert_impl(value);
     }
 
     audit_context = "erasing a node with two children";
@@ -202,7 +201,7 @@ void test_move_operations()
     std::set<int> source_values{1, 3, 5, 7, 9};
     for (int value : source_values)
     {
-        source.insert(value);
+        source.insert_impl(value);
     }
 
     red_black_tree<int> moved(std::move(source));
@@ -213,7 +212,7 @@ void test_move_operations()
     std::set<int> old_destination_values{-4, -2};
     for (int value : old_destination_values)
     {
-        destination.insert(value);
+        destination.insert_impl(value);
     }
 
     destination = std::move(moved);
@@ -224,12 +223,12 @@ void test_move_operations()
 int main()
 {
     red_black_tree<int> rbt;
-    rbt.insert(1);
-    rbt.insert(7);
-    rbt.insert(3);
+    rbt.insert_impl(1);
+    rbt.insert_impl(7);
+    rbt.insert_impl(3);
     std::cout << "size:" << rbt.size() << "\n";
-    std::cout << (rbt.find_val(3).first != rbt.nil) << '\n';
-    std::cout << (rbt.find_val(9).first != rbt.nil) << '\n';
+    std::cout << (rbt.find_val_impl(3).first != rbt.nil) << '\n';
+    std::cout << (rbt.find_val_impl(9).first != rbt.nil) << '\n';
 
     assert(verify_tree(rbt, {1, 3, 7}));
     test_move_operations();

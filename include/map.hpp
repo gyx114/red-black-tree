@@ -37,7 +37,6 @@ namespace gyx
 
     public:
         map() : rbt() {}
-
         explicit map(key_compare &&c) : rbt(MapCmp{move(c)}) {} // 指定比较器
 
         template <typename InputIt>
@@ -45,7 +44,7 @@ namespace gyx
         {
             for (auto it = first; it != last; it++)
             {
-                rbt.insert(*it);
+                rbt.insert_impl(*it);
             }
         }
 

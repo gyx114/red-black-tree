@@ -41,6 +41,8 @@ namespace gyx
     public:
         rbt_base_node *nil;  // 哨兵叶子空节点，所有叶子共用，只有is_red字段有用，规定为黑色
         rbt_base_node *root; // 根节点，规定为黑色
+        rbt_base_node *min_; // 最小节点，便于O(1)复杂度取begin()
+        rbt_base_node *max_; // 最大节点，便于O(1)复杂度实现end()--
         size_t size_;
         Cmp cmp;
 
@@ -247,60 +249,7 @@ namespace gyx
             }
         }
 
-    public:
-        red_black_tree(Cmp &&c) : cmp(move(c)) // 空树
-        {
-            nil = new rbt_base_node(false);
-            nil->left_ = nil->right_ = nil->father_ = nil;
-            root = nil;
-            size_ = 0;
-        }
-
-        red_black_tree(const Cmp &c = Cmp{}) : cmp(c) // 空树
-        {
-            nil = new rbt_base_node(false);
-            nil->left_ = nil->right_ = nil->father_ = nil;
-            root = nil;
-            size_ = 0;
-        }
-
-        red_black_tree(const red_black_tree &other) = delete;
-        red_black_tree &operator=(const red_black_tree &other) = delete;
-
-        red_black_tree(red_black_tree &&other) : nil(other.nil), root(other.root), size_(other.size_), cmp(move(other.cmp))
-        {
-            other.nil = new rbt_base_node(false);
-            other.nil->left_ = other.nil->right_ = other.nil->father_ = other.nil;
-            other.root = other.nil;
-            other.size_ = 0;
-            other.cmp = Cmp{};
-        }
-
-        red_black_tree &operator=(red_black_tree &&other) noexcept
-        {
-            if (this != &other)
-            {
-                swap(nil, other.nil);
-                swap(root, other.root);
-                swap(size_, other.size_);
-                swap(cmp, other.cmp);
-            }
-            return *this;
-        }
-
-        ~red_black_tree()
-        {
-            post_order_impl_iter(root, [](rbt_base_node *pnode) -> void
-                                 { delete static_cast<node_type *>(pnode); }, nil);
-            delete nil;
-        }
-
-        size_t size() const noexcept
-        {
-            return size_;
-        }
-
-        pair<rbt_base_node *, rbt_base_node *> find_val(const T &v) // 查找值，返回pair<cur,prev>，如果没找到，cur指针应为nil
+        pair<rbt_base_node *, rbt_base_node *> find_val_impl(const T &v) // 查找值，返回pair<cur,prev>，如果没找到，cur指针应为nil
         {
             rbt_base_node *prev = nil;
             rbt_base_node *cur = root;
@@ -324,15 +273,17 @@ namespace gyx
             return pair<rbt_base_node *, rbt_base_node *>(cur, prev);
         }
 
-        pair<rbt_base_node *, bool> insert(const T &v) // 插入一个节点，返回pair<节点指针,是否成功插入>，如果该值已存在，则不覆盖
+        pair<rbt_base_node *, bool> insert_impl(const T &v) // 插入一个节点，返回pair<节点指针,是否成功插入>，如果该值已存在，则不覆盖
         {
             if (size_ == 0) // 对空树插入特判，变成单根树
             {
                 root = new node_type(v, false, nil, nil, nil);
+                min_ = root;
+                max_ = root;
                 size_ = 1;
                 return pair<rbt_base_node *, bool>(root, true);
             }
-            pair<rbt_base_node *, rbt_base_node *> p = find_val(v);
+            pair<rbt_base_node *, rbt_base_node *> p = find_val_impl(v);
             if (p.first != nil) // 找到了，直接返回
             {
                 return pair<rbt_base_node *, bool>(p.first, false);
@@ -344,12 +295,22 @@ namespace gyx
                 {
                     pos->left_ = new node_type(v, true, nil, nil, pos);
                     pos = pos->left_;
+                    if (cmp(v, static_cast<node_type *>(min_)->val))
+                    {
+                        // 更新最小节点
+                        min_ = pos;
+                    }
                     insert_fix(pos);
                 }
                 else // 插右边
                 {
                     pos->right_ = new node_type(v, true, nil, nil, pos);
                     pos = pos->right_;
+                    if (cmp(static_cast<node_type *>(max_)->val, v))
+                    {
+                        // 更新最大节点
+                        max_ = pos;
+                    }
                     insert_fix(pos);
                 }
                 size_++;
@@ -377,10 +338,21 @@ namespace gyx
                     root = son;
                     son->father_ = nil;
                     son->is_red = false;
+                    min_ = son; // 这种情况，变成单根树，自然最小节点就是根
+                    max_ = son;
                     delete static_cast<node_type *>(pos);
                 }
                 else
                 {
+                    if (pos == min_) // 如果待删节点是最小节点，那么删除后下一个最小节点就是它的右孩子(此情况下它只能有一个右孩子)
+                    {
+                        min_ = son;
+                    }
+                    else if (pos == max_)
+                    {
+                        max_ = son;
+                    }
+
                     if (dad->left_ == pos)
                     {
                         dad->left_ = son;
@@ -397,6 +369,15 @@ namespace gyx
             }
             else if (degree == 0) // 待删节点没有孩子
             {
+                if (pos == min_) // 待删节点是最小值，且没孩子，则删除后的最小节点就是其父节点
+                {
+                    min_ = dad;
+                }
+                if (pos == max_)
+                {
+                    max_ = dad;
+                }
+
                 if (pos->is_red) // 如果待删节点是红节点，直接删，无需修正
                 {
                     if (dad->left_ == pos)
@@ -466,7 +447,7 @@ namespace gyx
 
         bool erase_val(const T &v) // 删除值，返回是否成功删除(即是否找到)
         {
-            auto [cur, prev] = find_val(v);
+            auto [cur, prev] = find_val_impl(v);
             if (cur == nil) // 没找到
             {
                 return false;
@@ -476,6 +457,292 @@ namespace gyx
                 erase_ptr(cur);
                 return true;
             }
+        }
+
+    public:
+        class iterator // 迭代器
+        {
+        private:
+            rbt_base_node *ptr;
+            red_black_tree *outer; // 持有外部指针，便于访问min_,max_,nil_等
+
+        public:
+            iterator(rbt_base_node *ptr_, red_black_tree *outer_) : ptr(ptr_), outer(outer_) {}
+            iterator(const iterator &other) : ptr(other.ptr), outer(other.outer) {}
+            iterator &operator=(const iterator &other)
+            {
+                if (this != &other)
+                {
+                    ptr = other.ptr;
+                    outer = other.outer;
+                }
+                return *this;
+            }
+
+            reference operator*() const { return static_cast<node_type *>(ptr)->val; }
+            pointer operator->() const { return &(operator*()); }
+
+            iterator &operator++()
+            {
+                // 如果有右孩子，取右子树的最小值
+                if (ptr->right_ != outer->nil)
+                {
+                    ptr = ptr->right_;
+                    while (ptr->left_ != outer.nil)
+                    {
+                        ptr = ptr->left_;
+                    }
+                }
+                else
+                { // 如果没有右孩子
+                    // 如果是父亲的左孩子，则取父节点
+                    // 否则一直向上，直到是左孩子
+                    while (ptr->father_ != outer.nil && ptr->father_->right_ == ptr)
+                    {
+                        ptr = ptr->father_;
+                    }
+                    ptr = ptr->father_;
+                }
+                return *this;
+            }
+
+            iterator operator++(int)
+            {
+                iterator tmp(*this);
+                ++(*this);
+                return tmp;
+            }
+
+            iterator &operator--()
+            {
+                if (ptr == outer.nil) // end()--应该得到最大节点
+                {
+                    ptr = outer->max_;
+                }
+                // 先看左子树
+                if (ptr->left_ != outer.nil)
+                {
+                    ptr = ptr->left_;
+                    while (ptr->right_ != outer.nil)
+                    {
+                        ptr = ptr->right_;
+                    }
+                }
+                else
+                {
+                    while (ptr->father_ != outer.nil && ptr->father_->left_ == ptr)
+                    {
+                        ptr = ptr->father_;
+                    }
+                    ptr = ptr->father_;
+                }
+                return *this;
+            }
+
+            iterator operator--(int)
+            {
+                iterator tmp(*this);
+                --(*this);
+                return tmp;
+            }
+
+            bool operator==(const iterator &other) const noexcept { return ptr == other.ptr; }
+            bool operator!=(const iterator &other) const noexcept { return ptr != other.ptr; }
+
+            operator const_iterator() { return const_iterator(ptr, outer); }
+        };
+
+        class const_iterator // const迭代器
+        {
+        private:
+            rbt_base_node *ptr;
+            red_black_tree *outer; // 持有外部指针，便于访问min_,max_,nil_等
+
+        public:
+            const_iterator(rbt_base_node *ptr_, red_black_tree *outer_) : ptr(ptr_), outer(outer_) {}
+            const_iterator(const const_iterator &other) : ptr(other.ptr), outer(other.outer) {}
+            const_iterator &operator=(const const_iterator &other)
+            {
+                if (this != &other)
+                {
+                    ptr = other.ptr;
+                    outer = other.outer;
+                }
+                return *this;
+            }
+
+            const_reference operator*() const { return static_cast<const node_type *>(ptr)->val; }
+            const_pointer operator->() const { return &(operator*()); }
+
+            const_iterator &operator++()
+            {
+                // 如果有右孩子，取右子树的最小值
+                if (ptr->right_ != outer->nil)
+                {
+                    ptr = ptr->right_;
+                    while (ptr->left_ != outer.nil)
+                    {
+                        ptr = ptr->left_;
+                    }
+                }
+                else
+                { // 如果没有右孩子
+                    // 如果是父亲的左孩子，则取父节点
+                    // 否则一直向上，直到是左孩子
+                    while (ptr->father_ != outer.nil && ptr->father_->right_ == ptr)
+                    {
+                        ptr = ptr->father_;
+                    }
+                    ptr = ptr->father_;
+                }
+                return *this;
+            }
+
+            const_iterator operator++(int)
+            {
+                const_iterator tmp(*this);
+                ++(*this);
+                return tmp;
+            }
+
+            const_iterator &operator--()
+            {
+                if (ptr == outer.nil) // end()--应该得到最大节点
+                {
+                    ptr = outer->max_;
+                }
+                // 先看左子树
+                if (ptr->left_ != outer.nil)
+                {
+                    ptr = ptr->left_;
+                    while (ptr->right_ != outer.nil)
+                    {
+                        ptr = ptr->right_;
+                    }
+                }
+                else
+                {
+                    while (ptr->father_ != outer.nil && ptr->father_->left_ == ptr)
+                    {
+                        ptr = ptr->father_;
+                    }
+                    ptr = ptr->father_;
+                }
+                return *this;
+            }
+
+            const_iterator operator--(int)
+            {
+                const_iterator tmp(*this);
+                --(*this);
+                return tmp;
+            }
+
+            bool operator==(const const_iterator &other) const noexcept { return ptr == other.ptr; }
+            bool operator!=(const const_iterator &other) const noexcept { return ptr != other.ptr; }
+        };
+
+        iterator begin() noexcept { return iterator(min_, this); }
+        const_iterator begin() const noexcept { return const_iterator(min_, this); }
+        iterator end() noexcept { return iterator(nil, this); }
+        const_iterator end() const noexcept { return const_iterator(nil, this); }
+        const_iterator cbegin() const noexcept { return const_iterator(min_, this); }
+        const_iterator cend() const noexcept { return const_iterator(nil, this); }
+
+        red_black_tree(Cmp &&c) : cmp(move(c)) // 空树
+        {
+            nil = new rbt_base_node(false);
+            nil->left_ = nil->right_ = nil->father_ = nil;
+            root = nil;
+            min_ = nil;
+            max_ = nil;
+            size_ = 0;
+        }
+
+        red_black_tree(const Cmp &c = Cmp{}) : cmp(c) // 空树
+        {
+            nil = new rbt_base_node(false);
+            nil->left_ = nil->right_ = nil->father_ = nil;
+            root = nil;
+            min_ = nil;
+            max_ = nil;
+            size_ = 0;
+        }
+
+        red_black_tree(const red_black_tree &other) = delete;
+        red_black_tree &operator=(const red_black_tree &other) = delete;
+
+        red_black_tree(red_black_tree &&other) : nil(other.nil), root(other.root), min_(other.min_), max_(other.max_), size_(other.size_), cmp(move(other.cmp))
+        {
+            other.nil = new rbt_base_node(false);
+            other.nil->left_ = other.nil->right_ = other.nil->father_ = other.nil;
+            other.root = other.nil;
+            other.min_ = other.nil;
+            other.max_ = other.nil;
+            other.size_ = 0;
+            other.cmp = Cmp{};
+        }
+
+        red_black_tree &operator=(red_black_tree &&other) noexcept
+        {
+            if (this != &other)
+            {
+                swap(nil, other.nil);
+                swap(root, other.root);
+                swap(min_, other.min_);
+                swap(max_, other.max_);
+                swap(size_, other.size_);
+                swap(cmp, other.cmp);
+            }
+            return *this;
+        }
+
+        ~red_black_tree()
+        {
+            post_order_impl_iter(root, [](rbt_base_node *pnode) -> void
+                                 { delete static_cast<node_type *>(pnode); }, nil);
+            delete nil;
+        }
+
+        size_t size() const noexcept { return size_; }
+        bool empty() const noexcept { return size_ == 0; }
+
+        size_t clear() // 清空，返回节点个数
+        {
+            size_t n = size_;
+            post_order_impl_iter(root, [](rbt_base_node *pnode) -> void
+                                 { delete static_cast<node_type *>(pnode); }, nil);
+            min_ = max_ = root = nil;
+            size_ = 0;
+            return n;
+        }
+
+        Cmp comp() const { return cmp; }
+
+        iterator find(const T &v) { return iterator(find_val_impl(v).first, this); } // 查找，返回对应迭代器，找不到返回end()
+        const_iterator find(const T &v) const { return const_iterator(find_val_impl(v).first, this); }
+
+        pair<iterator, bool> insert(const T &v)
+        {
+            auto p = insert_impl(v);
+            return pair<iterator, bool>(iterator(p.first), p.second);
+        }
+
+        iterator erase(iterator pos) // 删除节点，返回后继节点的迭代器
+        {
+            iterator ret = pos;
+            ret++; // 被删节点的后继
+            // 为什么可以在接口层这么操作？
+            // 当删除度为0或1的节点时，显然不会引起其他节点地址的变化，后继节点的地址在删前删后不变
+            // 当删除度为2的节点时，由于采用左子树最大节点(前驱)来替换，后继节点地址依旧不变
+            // 只有用右子树最小节点(后继)替换时，后继地址才会变
+            erase_ptr(pos.ptr);
+            return ret;
+        }
+
+        size_t erase(const T &v) // 按值删除，返回删掉的个数(0/1)
+        {
+            return erase_val(v);
         }
     };
 
