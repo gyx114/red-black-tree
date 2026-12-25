@@ -290,7 +290,7 @@ namespace gyx
 
         ~red_black_tree()
         {
-            post_order_impl_iter(static_cast<rbt_base_node *>(root), [](rbt_base_node *pnode) -> void
+            post_order_impl_iter(root, [](rbt_base_node *pnode) -> void
                                  { delete static_cast<node_type *>(pnode); }, nil);
             delete nil;
         }

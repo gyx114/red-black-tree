@@ -12,13 +12,22 @@ namespace gyx
     class map
     {
     public:
+        using key_type = K;
+        using mapped_type = V;
         using value_type = pair<const K, V>;
+        using size_type = std::size_t;
+        using difference_type = std::ptrdiff_t;
+        using key_compare = KeyCmp;
+        using pointer = value_type *;
+        using const_pointer = const value_type *;
+        using reference = value_type &;
+        using const_reference = const value_type &;
 
     private:
         struct MapCmp // 对pair的比较器
         {
             KeyCmp cmp;
-            bool operator()(const pair<const K, V> l, const pair<const K, V> r) const
+            bool operator()(const_reference l, const_reference r) const
             {
                 return cmp(l.first, r.first);
             }
@@ -29,10 +38,10 @@ namespace gyx
     public:
         map() : rbt() {}
 
-        explicit map(KeyCmp &&c) : rbt(MapCmp{move(c)}) {} // 指定比较器
+        explicit map(key_compare &&c) : rbt(MapCmp{move(c)}) {} // 指定比较器
 
         template <typename InputIt>
-        map(InputIt first, InputIt last, KeyCmp &&c = KeyCmp{}) : rbt(MapCmp{move(c)}) // 区间构造
+        map(InputIt first, InputIt last, key_compare &&c = key_compare{}) : rbt(MapCmp{move(c)}) // 区间构造
         {
             for (auto it = first; it != last; it++)
             {
@@ -40,7 +49,7 @@ namespace gyx
             }
         }
 
-        map(std::initializer_list<value_type> il, KeyCmp &&c = KeyCmp{}) : map(il.begin(), il.end(), move(c)) {}
+        map(std::initializer_list<value_type> il, key_compare &&c = key_compare{}) : map(il.begin(), il.end(), move(c)) {}
 
         map(const map &other) = delete;
         map &operator=(const map &other) = delete;
