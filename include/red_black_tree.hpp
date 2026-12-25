@@ -37,6 +37,8 @@ namespace gyx
     {
     public:
         using node_type = RBTnode<T>;
+        using size_type = std::size_t;
+        using difference_type = std::ptrdiff_t;
         using reference = T &;
         using const_reference = const T &;
         using pointer = T *;
@@ -474,13 +476,14 @@ namespace gyx
                 {
                     cur = cur->right_;
                 }
-                else // 当前节点符合要求，记录
+                else // 当前节点符合要求，记录，向左
                 {
                     ret = cur;
                     if (!cmp(v, static_cast<node_type *>(cur)->val)) // 相等
                     {
                         break;
                     }
+                    cur = cur->left_;
                 }
             }
             return ret;
@@ -507,6 +510,97 @@ namespace gyx
         }
 
     public:
+        class iterator // 迭代器
+        {
+        private:
+            friend class red_black_tree;
+            rbt_base_node *ptr;
+            red_black_tree *outer; // 持有外部指针，便于访问min_,max_,nil_等
+
+        public:
+            iterator(rbt_base_node *ptr_, red_black_tree *outer_) : ptr(ptr_), outer(outer_) {}
+            iterator(const iterator &other) : ptr(other.ptr), outer(other.outer) {}
+            iterator &operator=(const iterator &other)
+            {
+                if (this != &other)
+                {
+                    ptr = other.ptr;
+                    outer = other.outer;
+                }
+                return *this;
+            }
+
+            reference operator*() const { return static_cast<node_type *>(ptr)->val; }
+            pointer operator->() const { return &(operator*()); }
+
+            iterator &operator++()
+            {
+                // 如果有右孩子，取右子树的最小值
+                if (ptr->right_ != outer->nil)
+                {
+                    ptr = ptr->right_;
+                    while (ptr->left_ != outer->nil)
+                    {
+                        ptr = ptr->left_;
+                    }
+                }
+                else
+                { // 如果没有右孩子
+                    // 如果是父亲的左孩子，则取父节点
+                    // 否则一直向上，直到是左孩子
+                    while (ptr->father_ != outer->nil && ptr->father_->right_ == ptr)
+                    {
+                        ptr = ptr->father_;
+                    }
+                    ptr = ptr->father_;
+                }
+                return *this;
+            }
+
+            iterator operator++(int)
+            {
+                iterator tmp(*this);
+                ++(*this);
+                return tmp;
+            }
+
+            iterator &operator--()
+            {
+                if (ptr == outer->nil) // end()--应该得到最大节点
+                {
+                    ptr = outer->max_;
+                }
+                // 先看左子树
+                else if (ptr->left_ != outer->nil)
+                {
+                    ptr = ptr->left_;
+                    while (ptr->right_ != outer->nil)
+                    {
+                        ptr = ptr->right_;
+                    }
+                }
+                else
+                {
+                    while (ptr->father_ != outer->nil && ptr->father_->left_ == ptr)
+                    {
+                        ptr = ptr->father_;
+                    }
+                    ptr = ptr->father_;
+                }
+                return *this;
+            }
+
+            iterator operator--(int)
+            {
+                iterator tmp(*this);
+                --(*this);
+                return tmp;
+            }
+
+            bool operator==(const iterator &other) const noexcept { return ptr == other.ptr; }
+            bool operator!=(const iterator &other) const noexcept { return ptr != other.ptr; }
+        };
+
         class const_iterator // const迭代器
         {
         private:
@@ -526,6 +620,8 @@ namespace gyx
                 }
                 return *this;
             }
+
+            const_iterator(const iterator &other) : ptr(other.ptr), outer(other.outer) {}
 
             const_reference operator*() const { return static_cast<const node_type *>(ptr)->val; }
             const_pointer operator->() const { return &(operator*()); }
@@ -596,99 +692,6 @@ namespace gyx
 
             bool operator==(const const_iterator &other) const noexcept { return ptr == other.ptr; }
             bool operator!=(const const_iterator &other) const noexcept { return ptr != other.ptr; }
-        };
-
-        class iterator // 迭代器
-        {
-        private:
-            friend class red_black_tree;
-            rbt_base_node *ptr;
-            red_black_tree *outer; // 持有外部指针，便于访问min_,max_,nil_等
-
-        public:
-            iterator(rbt_base_node *ptr_, red_black_tree *outer_) : ptr(ptr_), outer(outer_) {}
-            iterator(const iterator &other) : ptr(other.ptr), outer(other.outer) {}
-            iterator &operator=(const iterator &other)
-            {
-                if (this != &other)
-                {
-                    ptr = other.ptr;
-                    outer = other.outer;
-                }
-                return *this;
-            }
-
-            reference operator*() const { return static_cast<node_type *>(ptr)->val; }
-            pointer operator->() const { return &(operator*()); }
-
-            iterator &operator++()
-            {
-                // 如果有右孩子，取右子树的最小值
-                if (ptr->right_ != outer->nil)
-                {
-                    ptr = ptr->right_;
-                    while (ptr->left_ != outer->nil)
-                    {
-                        ptr = ptr->left_;
-                    }
-                }
-                else
-                { // 如果没有右孩子
-                    // 如果是父亲的左孩子，则取父节点
-                    // 否则一直向上，直到是左孩子
-                    while (ptr->father_ != outer->nil && ptr->father_->right_ == ptr)
-                    {
-                        ptr = ptr->father_;
-                    }
-                    ptr = ptr->father_;
-                }
-                return *this;
-            }
-
-            iterator operator++(int)
-            {
-                iterator tmp(*this);
-                ++(*this);
-                return tmp;
-            }
-
-            iterator &operator--()
-            {
-                if (ptr == outer->nil) // end()--应该得到最大节点
-                {
-                    ptr = outer->max_;
-                }
-                // 先看左子树
-                if (ptr->left_ != outer->nil)
-                {
-                    ptr = ptr->left_;
-                    while (ptr->right_ != outer->nil)
-                    {
-                        ptr = ptr->right_;
-                    }
-                }
-                else
-                {
-                    while (ptr->father_ != outer->nil && ptr->father_->left_ == ptr)
-                    {
-                        ptr = ptr->father_;
-                    }
-                    ptr = ptr->father_;
-                }
-                return *this;
-            }
-
-            iterator operator--(int)
-            {
-                iterator tmp(*this);
-                --(*this);
-                return tmp;
-            }
-
-            bool operator==(const iterator &other) const noexcept { return ptr == other.ptr; }
-            bool operator!=(const iterator &other) const noexcept { return ptr != other.ptr; }
-
-            operator const_iterator() { return const_iterator(ptr, outer); }
         };
 
         iterator begin() noexcept { return iterator(min_, this); }
