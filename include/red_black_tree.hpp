@@ -5,6 +5,7 @@
 #include "pair.hpp"
 #include <cstddef>
 #include "tree_traverse.hpp"
+#include <iterator> //使用迭代器标签，便于使用标准方法操作迭代器
 
 namespace gyx
 {
@@ -510,14 +511,23 @@ namespace gyx
         }
 
     public:
-        class iterator // 迭代器
+        class const_iterator; // 前向声明
+        class iterator        // 迭代器
         {
+        public: // typedef
+            using iterator_category = std::bidirectional_iterator_tag;
+            using value_type = T;
+            using difference_type = std::ptrdiff_t;
+            using pointer = T *;
+            using reference = T &;
+
         private:
             friend class red_black_tree;
             rbt_base_node *ptr;
             red_black_tree *outer; // 持有外部指针，便于访问min_,max_,nil_等
 
         public:
+            iterator() : ptr(nullptr), outer(nullptr) {}
             iterator(rbt_base_node *ptr_, red_black_tree *outer_) : ptr(ptr_), outer(outer_) {}
             iterator(const iterator &other) : ptr(other.ptr), outer(other.outer) {}
             iterator &operator=(const iterator &other)
@@ -599,17 +609,28 @@ namespace gyx
 
             bool operator==(const iterator &other) const noexcept { return ptr == other.ptr; }
             bool operator!=(const iterator &other) const noexcept { return ptr != other.ptr; }
+
+            bool operator==(const const_iterator &other) const noexcept { return ptr == other.ptr; }
+            bool operator!=(const const_iterator &other) const noexcept { return ptr != other.ptr; }
         };
 
         class const_iterator // const迭代器
         {
+        public: // typedef
+            using iterator_category = std::bidirectional_iterator_tag;
+            using value_type = T;
+            using difference_type = std::ptrdiff_t;
+            using pointer = const T *;
+            using reference = const T &;
+
         private:
             friend class red_black_tree;
-            const rbt_base_node *ptr;
+            rbt_base_node *ptr;
             const red_black_tree *outer; // 持有外部指针，便于访问min_,max_,nil_等
 
         public:
-            const_iterator(const rbt_base_node *ptr_, const red_black_tree *outer_) : ptr(ptr_), outer(outer_) {}
+            const_iterator() : ptr(nullptr), outer(nullptr) {}
+            const_iterator(rbt_base_node *ptr_, const red_black_tree *outer_) : ptr(ptr_), outer(outer_) {}
             const_iterator(const const_iterator &other) : ptr(other.ptr), outer(other.outer) {}
             const_iterator &operator=(const const_iterator &other)
             {
@@ -623,8 +644,8 @@ namespace gyx
 
             const_iterator(const iterator &other) : ptr(other.ptr), outer(other.outer) {}
 
-            const_reference operator*() const { return static_cast<const node_type *>(ptr)->val; }
-            const_pointer operator->() const { return &(operator*()); }
+            reference operator*() const { return static_cast<const node_type *>(ptr)->val; }
+            pointer operator->() const { return &(operator*()); }
 
             const_iterator &operator++()
             {
@@ -724,18 +745,17 @@ namespace gyx
         red_black_tree(const red_black_tree &other) = delete;
         red_black_tree &operator=(const red_black_tree &other) = delete;
 
-        red_black_tree(red_black_tree &&other) : nil(other.nil), root(other.root), min_(other.min_), max_(other.max_), size_(other.size_), cmp(move(other.cmp))
+        red_black_tree(red_black_tree &&other) : red_black_tree(other.cmp) /*移动后原迭代器失效*/
         {
-            other.nil = new rbt_base_node(false);
-            other.nil->left_ = other.nil->right_ = other.nil->father_ = other.nil;
-            other.root = other.nil;
-            other.min_ = other.nil;
-            other.max_ = other.nil;
-            other.size_ = 0;
-            other.cmp = Cmp{};
+            // 先利用对方比较器构造空树，再和对方交换结构字段
+            swap(nil, other.nil);
+            swap(root, other.root);
+            swap(min_, other.min_);
+            swap(max_, other.max_);
+            swap(size_, other.size_);
         }
 
-        red_black_tree &operator=(red_black_tree &&other) noexcept
+        red_black_tree &operator=(red_black_tree &&other) /*移动后原迭代器失效*/
         {
             if (this != &other)
             {
@@ -787,9 +807,9 @@ namespace gyx
             return pair<iterator, bool>(iterator(p.first, this), p.second);
         }
 
-        iterator erase(iterator pos) // 删除节点，返回后继节点的迭代器
+        iterator erase(const_iterator pos) // 删除节点，返回后继节点的迭代器
         {
-            iterator ret = pos;
+            iterator ret = iterator(pos.ptr, this);
             ret++; // 被删节点的后继
             // 为什么可以在接口层这么操作？
             // 当删除度为0或1的节点时，显然不会引起其他节点地址的变化，后继节点的地址在删前删后不变
@@ -799,13 +819,13 @@ namespace gyx
             return ret;
         }
 
-        iterator erase(iterator first, iterator last) // 删除区间，返回last
+        iterator erase(const_iterator first, const_iterator last) // 删除区间，返回last
         {
             while (first != last)
             {
                 first = erase(first);
             }
-            return last;
+            return iterator(last.ptr, this);
         }
 
         size_t erase(const T &v) // 按值删除，返回删掉的个数(0/1)
