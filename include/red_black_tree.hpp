@@ -51,7 +51,7 @@ namespace gyx
         rbt_base_node *min_; // 最小节点，便于O(1)复杂度取begin()
         rbt_base_node *max_; // 最大节点，便于O(1)复杂度实现end()--
         size_t size_;
-        Cmp cmp;
+        Cmp cmp; // 比较器。树的查找和删除函数是模板函数，支持键值对按key查找/删除，因此cmp必须能支持key和键值对的比较
 
     private:
         void right_rotate(rbt_base_node *nd) // 右旋操作,变成左孩子的右孩子
@@ -256,7 +256,8 @@ namespace gyx
             }
         }
 
-        pair<rbt_base_node *, rbt_base_node *> find_val_impl(const T &v) const // 查找值，返回pair<cur,prev>，如果没找到，cur指针应为nil
+        template <typename K>
+        pair<rbt_base_node *, rbt_base_node *> find_val_impl(const K &v) const // 查找值，返回pair<cur,prev>，如果没找到，cur指针应为nil
         {
             rbt_base_node *prev = nil;
             rbt_base_node *cur = root;
@@ -452,7 +453,8 @@ namespace gyx
             }
         }
 
-        bool erase_val(const T &v) // 删除值，返回是否成功删除(即是否找到)
+        template <typename K>
+        bool erase_val(const K &v) // 删除值，返回是否成功删除(即是否找到)
         {
             auto [cur, prev] = find_val_impl(v);
             if (cur == nil) // 没找到
@@ -466,7 +468,8 @@ namespace gyx
             }
         }
 
-        rbt_base_node *lower_bound_impl(const T &v) const
+        template <typename K>
+        rbt_base_node *lower_bound_impl(const K &v) const
         {
             rbt_base_node *cur = root;
             rbt_base_node *ret = nil; // 最近的大于等于v的节点
@@ -490,7 +493,8 @@ namespace gyx
             return ret;
         }
 
-        rbt_base_node *upper_bound_impl(const T &v) const
+        template <typename K>
+        rbt_base_node *upper_bound_impl(const K &v) const
         {
             rbt_base_node *cur = root;
             rbt_base_node *ret = nil; // 最近的大于v的节点
@@ -776,10 +780,10 @@ namespace gyx
             delete nil;
         }
 
-        size_t size() const noexcept { return size_; }
+        size_type size() const noexcept { return size_; }
         bool empty() const noexcept { return size_ == 0; }
 
-        size_t clear() // 清空，返回节点个数
+        size_type clear() // 清空，返回节点个数
         {
             size_t n = size_;
             post_order_impl_iter(root, [](rbt_base_node *pnode) -> void
@@ -791,15 +795,20 @@ namespace gyx
 
         Cmp comp() const { return cmp; }
 
-        iterator find(const T &v) { return iterator(find_val_impl(v).first, this); }                   // 查找，返回对应迭代器，找不到返回end()
-        const_iterator find(const T &v) const { return const_iterator(find_val_impl(v).first, this); } // 查找，返回对应迭代器，找不到返回end()
-        bool contains(const T &v) const { return find(v) != end(); }                                   // 是否找到
-
-        iterator lower_bound(const T &v) { return iterator(lower_bound_impl(v), this); }                   // 第一个大于等于v的元素对应的迭代器
-        const_iterator lower_bound(const T &v) const { return const_iterator(lower_bound_impl(v), this); } // 第一个大于等于v的元素对应的迭代器
-
-        iterator upper_bound(const T &v) { return iterator(upper_bound_impl(v), this); }                   // 第一个大于v的元素对应的迭代器
-        const_iterator upper_bound(const T &v) const { return const_iterator(upper_bound_impl(v), this); } // 第一个大于v的元素对应的迭代器
+        template <typename K>
+        iterator find(const K &v) { return iterator(find_val_impl(v).first, this); } // 查找，返回对应迭代器，找不到返回end()
+        template <typename K>
+        const_iterator find(const K &v) const { return const_iterator(find_val_impl(v).first, this); } // 查找，返回对应迭代器，找不到返回end()
+        template <typename K>
+        bool contains(const K &v) const { return find(v) != end(); } // 是否找到
+        template <typename K>
+        iterator lower_bound(const K &v) { return iterator(lower_bound_impl(v), this); } // 第一个大于等于v的元素对应的迭代器
+        template <typename K>
+        const_iterator lower_bound(const K &v) const { return const_iterator(lower_bound_impl(v), this); } // 第一个大于等于v的元素对应的迭代器
+        template <typename K>
+        iterator upper_bound(const K &v) { return iterator(upper_bound_impl(v), this); } // 第一个大于v的元素对应的迭代器
+        template <typename K>
+        const_iterator upper_bound(const K &v) const { return const_iterator(upper_bound_impl(v), this); } // 第一个大于v的元素对应的迭代器
 
         pair<iterator, bool> insert(const T &v)
         {
@@ -828,7 +837,8 @@ namespace gyx
             return iterator(last.ptr, this);
         }
 
-        size_t erase(const T &v) // 按值删除，返回删掉的个数(0/1)
+        template <typename K>
+        size_type erase(const K &v) // 按值删除，返回删掉的个数(0/1)
         {
             return erase_val(v);
         }
