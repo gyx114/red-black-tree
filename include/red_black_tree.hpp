@@ -726,7 +726,7 @@ namespace gyx
         const_iterator cbegin() const noexcept { return const_iterator(min_, this); }
         const_iterator cend() const noexcept { return const_iterator(nil, this); }
 
-        red_black_tree(Cmp &&c) : cmp(move(c)) // 空树
+        explicit red_black_tree(Cmp &&c = Cmp{}) : cmp(move(c)) // 空树
         {
             nil = new rbt_base_node(false);
             nil->left_ = nil->right_ = nil->father_ = nil;
@@ -736,7 +736,7 @@ namespace gyx
             size_ = 0;
         }
 
-        red_black_tree(const Cmp &c = Cmp{}) : cmp(c) // 空树
+        explicit red_black_tree(const Cmp &c) : cmp(c) // 空树
         {
             nil = new rbt_base_node(false);
             nil->left_ = nil->right_ = nil->father_ = nil;

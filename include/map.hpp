@@ -49,10 +49,9 @@ namespace gyx
 
     public:
         /*---构造/析构--*/
-        map() : rbt() {}
         ~map() {}
-        explicit map(key_compare &&c) : rbt(MapCmp{move(c)}) {} // 指定比较器
-
+        explicit map(key_compare &&c = KeyCmp{}) : rbt(MapCmp{move(c)}) {} // 指定比较器
+        explicit map(const key_compare &c) : rbt(MapCmp{c}) {}
         template <typename InputIt>
         map(InputIt first, InputIt last, key_compare &&c = key_compare{}) : rbt(MapCmp{move(c)}) // 区间构造
         {
@@ -61,14 +60,21 @@ namespace gyx
                 rbt.insert(*first);
             }
         }
-
+        template <typename InputIt>
+        map(InputIt first, InputIt last, const key_compare &c) : rbt(MapCmp{c}) // 区间构造
+        {
+            for (; first != last; ++first)
+            {
+                rbt.insert(*first);
+            }
+        }
         map(std::initializer_list<value_type> il, key_compare &&c = key_compare{}) : map(il.begin(), il.end(), move(c)) {}
-
+        map(std::initializer_list<value_type> il, const key_compare &c) : map(il.begin(), il.end(), c) {}
         map(const map &other) = delete;
         map &operator=(const map &other) = delete;
 
-        map(map &&other) noexcept : rbt(move(other.rbt)) {}
-        map &operator=(map &&other) noexcept
+        map(map &&other) : rbt(move(other.rbt)) {}
+        map &operator=(map &&other)
         {
             if (this != &other)
             {
@@ -106,7 +112,7 @@ namespace gyx
             auto it = rbt.find(key);
             if (it == rbt.end()) // 没找到，插入一个
             {
-                it = insert({key, value_type{}}).first;
+                it = insert({key, mapped_type{}}).first;
             }
             return (*it).second;
         }
@@ -152,7 +158,7 @@ namespace gyx
 
         /*---其他---*/
         key_compare key_comp() const { return rbt.comp().cmp; }
-        void swap(map &other) noexcept { gyx::swap(rbt, other.rbt); }
+        void swap(map &other) { gyx::swap(rbt, other.rbt); }
     };
 
 } // namespace gyx
