@@ -1,0 +1,13 @@
+{
+  "name": "red-black-tree-operation-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser demo for red-black tree insert and delete operations",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "5.3.0"
+  }
+}

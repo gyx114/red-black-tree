@@ -7,9 +7,10 @@ const app = express();
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'front')));
 
-const treeFile = path.join(__dirname, 'tree.json');
-const rb = spawn(path.join(__dirname, 'red_black_tree.exe'), [], {
-    cwd: __dirname,
+const internalInterfaceDir = path.resolve(__dirname, '..', 'internal_interface');
+const treeFile = path.join(internalInterfaceDir, 'tree.json');
+const rb = spawn(path.join(internalInterfaceDir, 'internal_demo.exe'), [], {
+    cwd: internalInterfaceDir,
     stdio: ['pipe', 'pipe', 'pipe'],
 });
 

@@ -7,6 +7,7 @@
 - **红黑树 ADT**：在 `gyx` 命名空间中提供有序、唯一键值的红黑树，支持迭代器遍历、查找、插入、删除、边界查询、清空和树间合并。
 - **`map`**：以项目自己的红黑树为底层结构，提供键值映射、下标访问、插入、查找、删除、边界查询和合并等操作。
 - **红黑树演示**：本机网页展示插入、删除、查找的操作步骤和修复过程，并提供修复案例面板。
+- **独立操作演示**：`operation_demo/` 使用 Node.js 服务连接预编译的红黑树程序，在网页中逐步展示插入和删除操作。
 - **步骤 JSON 接口**：命令行接收插入、删除和查看命令，将每一步树快照写成 JSON Lines。
 - **英汉词典**：通过 `gyx::map` 管理单词和释义，支持增删查改、展示、导入、保存和合并。
 
@@ -17,6 +18,7 @@
 | `include/` | 项目容器库头文件，包括红黑树、`map`、迭代器及其依赖的基础组件。 |
 | `test/` | 红黑树、红黑树合并、`map` 和 `map` 合并的独立测试程序。 |
 | `demo/` | 红黑树本地网页演示、HTTP 服务、案例数据和演示专用红黑树副本。 |
+| `operation_demo/` | 另一套红黑树操作网页演示，包含 Express 服务、前端页面和 Node.js 依赖清单；服务复用 `internal_interface/` 中的命令行程序。 |
 | `internal_interface/` | 红黑树逐步 JSON 输出命令行程序及其专用实现副本。 |
 | `dictionary/` | 英汉词典程序、数据文件和 MinGW 编译脚本。 |
 | `third_party/cpp-httplib/` | 网页演示本地 HTTP 服务所用的 header-only `cpp-httplib` 及其许可证。 |
@@ -67,6 +69,20 @@ g++ -std=c++17 -Wall -Wextra -pedantic .\test\test_map_merge.cpp -o .\test\test_
 支持 `insert <整数>`、`erase <整数>`、`show` 和 `quit`。每条有效命令会更新 `internal_interface/tree.json`，文件内容为一条 JSON 对象一行；插入和删除包含步骤事件及最终完成事件，`show` 输出当前整棵树。
 
 详细说明见 [`internal_interface/README.md`](internal_interface/README.md)。
+
+### 独立操作演示
+
+`operation_demo/` 是一套独立于 `demo/` 的网页演示。它通过 Express 提供前端页面和 HTTP 接口，并启动 `internal_interface/` 中的 `internal_demo.exe`；用户可提交整数插入或删除，服务将树的逐步 JSON 快照交给网页绘制。页面还提供重新加载树状态的操作。
+
+运行需要 Node.js 18 或更高版本和 npm。在仓库根目录执行：
+
+```powershell
+cd .\operation_demo
+npm install
+npm start
+```
+
+然后访问 <http://localhost:3000>。服务启动的命令行程序是 [`internal_demo.exe`](internal_interface/internal_demo.exe)，并从 `internal_interface/tree.json` 读取操作步骤；如果需要重新编译该程序，请在仓库根目录运行 `.\internal_interface\build.ps1`。`operation_demo/package.json` 声明了 Express 依赖和启动脚本；`tree.json` 是自动生成的运行数据文件，不需要手动编辑。
 
 ### 英汉词典
 
