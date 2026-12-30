@@ -2,6 +2,26 @@
 #include "Dictionary.h"
 #include <iostream>
 #include <iomanip>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+// Windows 的窄字符文件名取决于系统代码页，因此将输入的 UTF-8 路径转为宽字符。
+static FILE *openFile(const char *path, const char *mode)
+{
+#ifdef _WIN32
+    wchar_t widePath[4096];
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, widePath, 4096))
+        return nullptr;
+    return _wfopen(widePath, mode[0] == 'r' ? L"r" : L"w");
+#else
+    return std::fopen(path, mode);
+#endif
+}
+
 bool Dictionary::addWord(const Word &word, const Meaning &meaning)
 {
     return words.insert({word, meaning}).second;
@@ -41,7 +61,7 @@ std::size_t Dictionary::getSize() const
 }
 bool Dictionary::loadFile(const char *filename)
 {
-    FILE *fp = std::fopen(filename, "r");
+    FILE *fp = openFile(filename, "r");
     if (fp == nullptr)
         return false;
     char buffer[512];
@@ -69,7 +89,7 @@ bool Dictionary::loadFile(const char *filename)
 }
 bool Dictionary::saveFile(const char *filename) const
 {
-    FILE *fp = std::fopen(filename, "w");
+    FILE *fp = openFile(filename, "w");
     if (fp == nullptr)
         return false;
     bool success = true;

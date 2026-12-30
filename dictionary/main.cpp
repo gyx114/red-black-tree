@@ -107,6 +107,27 @@ bool readText(char *buffer, streamsize size, string &status)
     return true;
 }
 
+// 整行读取，允许空格，也可以直接粘贴 Windows 复制的带引号路径。
+bool readPath(char *path, streamsize size, string &status)
+{
+    cout << "请输入文件路径（含文件名）：";
+    if (!readText(path, size, status))
+        return false;
+
+    size_t len = strlen(path);
+    if (len >= 2 && (path[0] == '"' || path[0] == '\'') && path[len - 1] == path[0])
+    {
+        memmove(path, path + 1, len - 2);
+        path[len - 2] = '\0';
+    }
+    if (path[0] == '\0')
+    {
+        status = "路径不能为空。";
+        return false;
+    }
+    return true;
+}
+
 int main()
 {
     if (!enableUtf8Console())
@@ -120,6 +141,7 @@ int main()
     Word word;
     Meaning meaning;
     string status;
+    char filePath[4096];
     const bool interactive = isInteractiveTerminal();
 
     while (true)
@@ -193,26 +215,31 @@ int main()
             }
             break;
         case 6:
-            status = dict.loadFile("dictionary.txt") ? "导入成功！" : "导入失败！";
+            if (!readPath(filePath, sizeof(filePath), status))
+                break;
+            status = dict.loadFile(filePath) ? "导入成功！" : "导入失败！";
             break;
         case 7:
+            if (!readPath(filePath, sizeof(filePath), status))
+                break;
             if (dict.getSize() == 0)
+                cout << "当前词典为空。";
+            cout << "保存到 " << filePath << "（同名文件会被覆盖），确认保存？(y/n)：";
+            if (!readText(input, sizeof(input), status))
+                break;
+            if (input[1] != '\0' || (input[0] != 'y' && input[0] != 'Y'))
             {
-                cout << "当前词典为空，是否要继续保存？（y/n）:";
-                if (!readText(input, sizeof(input), status))
-                    break;
-                if (input[1] != '\0' || (input[0] != 'y' && input[0] != 'Y'))
-                {
-                    status = "已取消保存。";
-                    break;
-                }
+                status = "已取消保存。";
+                break;
             }
-            status = dict.saveFile("dictionary.txt") ? "保存成功！" : "保存失败！";
+            status = dict.saveFile(filePath) ? "保存成功！" : "保存失败！";
             break;
         case 8:
         {
+            if (!readPath(filePath, sizeof(filePath), status))
+                break;
             Dictionary other;
-            if (!other.loadFile("other.txt"))
+            if (!other.loadFile(filePath))
             {
                 status = "导入失败！";
                 break;
