@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Red-Black Tree</title>
+<style>
+  html, body { margin: 0; background: #fafafa; font-family: system-ui, sans-serif; }
+  #canvas { display: block; margin: 16px auto; max-width: 100%; height: auto; }
+  #bar {
+    position: fixed; top: 8px; left: 8px;
+    font-size: 14px; color: #333;
+    background: rgba(255,255,255,.85);
+    padding: 6px 10px; border-radius: 6px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.1);
+  }
+  #bar button {
+    margin-left: 8px; padding: 2px 8px; cursor: pointer;
+    border: 1px solid #ccc; background: #fff; border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span id="status">Loading…</span>
+  <button onclick="main()">重新加载</button>
+  <form action="/insert" method="post">
+    <div><label>插入：</label><input name="key"><input type="submit" value="提交"> </div>
+    
+  </form>
+  <form action="/delete" method="post">
+    <div><label>删除：</label><input name="key"><input type="submit" value="提交"></div>
+    
+  </form>
+  
+</div>
+<script>
+document.querySelectorAll('form').forEach(form => {
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        const status = document.getElementById('status');
+        try {
+            const key = form.querySelector('input[name=key]').value;
+            const r = await fetch(form.action, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `key=${encodeURIComponent(key)}`,
+            });
+            if (!r.ok) throw new Error(await r.text());
+            const data = await r.json();
+            const steps = data.steps || [];
+            const final = data.final;
+
+            for (const root of steps) {
+                setTimeout(() => {}, 1000);
+                render(root);
+                await new Promise(res => setTimeout(res, 800));
+            }
+            render(final);
+            status.textContent = `节点数: ${count(final.root)}`;
+            status.style.color = '';
+        } catch (err) {
+            status.textContent = '操作失败: ' + err.message;
+            status.style.color = 'red';
+        }
+    });
+});
+</script>
+
+
+<svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+
+<script>
+/* ================== 常量 ================== */
+const NS      = 'http://www.w3.org/2000/svg'; // SVG 命名空间（必须）
+const X_STEP  = 70;   // 相邻节点水平间距（px）
+const Y_STEP  = 80;   // 相邻层垂直间距（px）
+const PAD     = 40;   // 画布四周留白
+const R       = 20;   // 节点圆半径
+const COLORS  = { red: '#e74c3c', black: '#2c3e50' };
+
+/* ================== ① 加载 ================== */
+async function main() {
+  const status = document.getElementById('status');
+  status.textContent = 'Loading…';
+  try {
+    const res = await fetch('/tree', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const tree = await res.json();   // 自动 JSON.parse
+
+    setTimeout(() => {}, 1000);
+
+    render(tree);
+    status.textContent = `节点数: ${count(tree.root)}`;
+  } catch (err) {
+    status.textContent = '加载失败: ' + err.message;
+    status.style.color = 'red';
+  }
+}
+
+function count(n) { return n ? 1 + count(n.left) + count(n.right) : 0; }
+
+/* ================== ② 布局 ================== */
+/**
+ * 输入：树的根（每个节点有 key / color / left / right）
+ * 输出：{ nodes, edges, cols }
+ *   - nodes: 所有节点，已带 x(列号) / y(深度)
+ *   - edges: [父, 子] 对
+ *   - cols:  总列数（用来算画布宽度）
+ *
+ * 核心：中序遍历 → 给 x 编号
+ *   左子树 x 小、右子树 x 大 → 保证 BST 语义"左小右大"
+ *   y 直接用递归深度
+ */
+function layout(root) {
+  const nodes = [], edges = [];
+  let col = 0;
+
+  (function walk(n, depth) {
+    if (!n) return;
+    walk(n.left,  depth + 1);   // 先左
+    n.x = col++;                // 再根：分配列号
+    n.y = depth;
+    nodes.push(n);
+    if (n.left)  edges.push([n, n.left]);
+    if (n.right) edges.push([n, n.right]);
+    walk(n.right, depth + 1);   // 后右
+  })(root, 0);
+
+  return { nodes, edges, cols: col };
+}
+
+/* ================== ③ 渲染 ================== */
+function render(tree) {
+  const svg = document.getElementById('canvas');
+  setTimeout(() => {}, 1000);
+  // 重绘前必须清空，否则多次调用会叠加
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  // 空树保护
+  if (!tree || !tree.root) {
+    svg.setAttribute('viewBox', '0 0 200 60');
+    svg.setAttribute('width', 200);
+    svg.setAttribute('height', 60);
+    return;
+  }
+
+  const { nodes, edges, cols } = layout(tree.root);
+
+  /* ---- ④ 画布尺寸 & viewBox ---- */
+  const depth  = Math.max(...nodes.map(n => n.y)) + 1;
+  const W = cols * X_STEP + 2 * PAD;
+  const H = depth * Y_STEP + 2 * PAD;
+
+  // viewBox 定义"逻辑坐标系"，CSS 的 max-width:100% 负责缩放到窗口
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('width',  W);
+  svg.setAttribute('height', H);
+
+  /* ---- 坐标转换：格 → 像素 ---- */
+  const px = n => PAD + n.x * X_STEP + X_STEP / 2;
+  const py = n => PAD + n.y * Y_STEP + Y_STEP / 2;
+
+  /* ---- 3.1 连线（先画，压在节点下面）---- */
+  edges.forEach(([a, b]) => {
+    svg.appendChild(el('line', {
+      x1: px(a), y1: py(a),
+      x2: px(b), y2: py(b),
+      stroke: '#bdc3c7',
+      'stroke-width': 2,
+    }));
+  });
+
+  /* ---- 3.2 节点（圆 + 数字）---- */
+  nodes.forEach(n => {
+    const g = el('g', {});
+
+    g.appendChild(el('circle', {
+      cx: px(n), cy: py(n), r: R,
+      fill: COLORS[n.color] || COLORS.black,
+      stroke: '#000',
+      'stroke-width': 1.5,
+    }));
+
+    g.appendChild(el('text', {
+      x: px(n), y: py(n),
+      'text-anchor': 'middle',
+      'dominant-baseline': 'central',
+      fill: '#fff',
+      'font-size': 14,
+      'font-weight': 600,
+    }, String(n.key)));
+
+    svg.appendChild(g);
+  });
+}
+
+/* ================== 工具 ================== */
+function el(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+/* ================== 启动 ================== */
+main();
+</script>
+</body>
+</html>
